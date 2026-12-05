@@ -1,0 +1,289 @@
+
+* {
+    box-sizing: border-box;
+}
+
+:root {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: #1e293b;
+    background: #f5f6fa;
+    font-size: 14px;
+}
+
+body {
+    margin: 0;
+}
+
+button, input, select {
+    font: inherit;
+}
+
+button {
+    border: 0;
+    border-radius: 8px;
+    background: #355edb;
+    color: white;
+    padding: 11px 16px;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+button:hover {
+    background: #294dc0;
+}
+
+button.secondary {
+    background: #edf0f5;
+    color: #334155;
+}
+
+button.secondary:hover {
+    background: #dfe5ef;
+}
+
+button.danger {
+    background: #fff0f0;
+    color: #b42318;
+}
+
+.workspace {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    min-height: 100vh;
+}
+
+.sidebar {
+    background: #182437;
+    color: white;
+    padding: 30px 16px;
+}
+
+.sidebar h2 {
+    margin: 0 8px;
+    font-size: 19px;
+}
+
+.sidebar p {
+    color: #9aabc2;
+    margin: 8px 8px 32px;
+}
+
+.sidebar button {
+    width: 100%;
+    text-align: left;
+    margin-bottom: 5px;
+    background: transparent;
+    color: #cbd5e1;
+}
+
+.sidebar button:hover,
+.sidebar button.active {
+    background: #344762;
+    color: white;
+}
+
+.content {
+    padding: 32px;
+    min-width: 0;
+}
+
+.page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.eyebrow {
+    color: #8490a3;
+    font-size: 13px;
+}
+
+h1 {
+    font-size: 30px;
+    margin: 6px 0;
+    font-weight: 650;
+}
+
+h2 {
+    font-size: 19px;
+    margin: 0 0 20px;
+    font-weight: 600;
+}
+
+h3 {
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.metric,
+.panel {
+    background: white;
+    border: 1px solid #e3e7ee;
+    border-radius: 12px;
+    padding: 24px;
+}
+
+.metric span {
+    color: #64748b;
+}
+
+.metric strong {
+    display: block;
+    font-size: 32px;
+    margin-top: 12px;
+}
+
+.panel {
+    margin-bottom: 24px;
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+label {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-weight: 500;
+}
+
+input,
+select {
+    width: 100%;
+    border: 1px solid #d5dce6;
+    background: white;
+    color: #1e293b;
+    border-radius: 8px;
+    padding: 11px 12px;
+    min-width: 0;
+}
+
+input:focus,
+select:focus {
+    outline: 2px solid #b8c8ff;
+    border-color: #355edb;
+}
+
+.actions,
+.row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.actions {
+    margin-top: 22px;
+}
+
+.row-actions button {
+    padding: 7px 10px;
+    font-size: 12px;
+}
+
+.table-scroll {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+th,
+td {
+    padding: 14px 12px;
+    text-align: left;
+    border-bottom: 1px solid #e8ecf1;
+    vertical-align: middle;
+}
+
+th {
+    color: #64748b;
+    background: #f8fafc;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.hint {
+    color: #64748b;
+    line-height: 1.6;
+}
+
+.notice {
+    padding: 14px 18px;
+    border-radius: 8px;
+    background: #e7f6ed;
+    color: #166534;
+    margin-bottom: 20px;
+    overflow-wrap: anywhere;
+}
+
+.notice.error {
+    background: #fff0f0;
+    color: #b42318;
+}
+
+.transfer {
+    margin-top: 24px;
+    border-top: 1px solid #e3e7ee;
+    padding-top: 12px;
+}
+
+.transfer select,
+.transfer input {
+    margin-bottom: 12px;
+}
+
+.roster-row {
+    display: grid;
+    grid-template-columns: 1fr 220px;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 0;
+    border-bottom: 1px solid #e8ecf1;
+}
+
+#blazor-error-ui {
+    display: none;
+}
+
+@media (max-width: 900px) {
+    .workspace {
+        grid-template-columns: 190px minmax(0, 1fr);
+    }
+
+    .content {
+        padding: 20px;
+    }
+
+    .metrics {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 640px) {
+    .workspace {
+        grid-template-columns: 1fr;
+    }
+
+    .form-grid,
+    .roster-row {
+        grid-template-columns: 1fr;
+    }
+
+    .sidebar {
+        padding: 20px;
+    }
+}

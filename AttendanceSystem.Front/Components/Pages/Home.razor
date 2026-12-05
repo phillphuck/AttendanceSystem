@@ -1,0 +1,721 @@
+﻿
+@page "/"
+@using System.Net.Http.Json
+@using System.Text.Json.Nodes
+@inject HttpClient Http
+
+<PageTitle>AttendanceSystem</PageTitle>
+
+<div class="workspace">
+    <aside class="sidebar">
+        <h2>AttendanceSystem</h2>
+        <p>Электронный журнал</p>
+
+        <button class="@(section == "home" ? "active" : "")"
+                @onclick='() => Open("home")'>
+            Главная
+        </button>
+
+        @foreach (var item in sections)
+        {
+            <button class="@(section == item.Key ? "active" : "")"
+                    @onclick="() => Open(item.Key)">
+                @item.Value
+            </button>
+        }
+    </aside>
+
+    <main class="content">
+        <div class="page-header">
+            <div>
+                <span class="eyebrow">Учебный модуль</span>
+                <h1>@(section == "home" ? "Главная" : sections[section])</h1>
+            </div>
+
+            <button class="secondary" @onclick="Refresh">
+                Обновить
+            </button>
+        </div>
+
+        @if (!string.IsNullOrEmpty(message))
+        {
+            <div class="@(failed ? "notice error" : "notice")">
+                @message
+            </div>
+        }
+
+        @if (section == "home")
+        {
+            <div class="metrics">
+                @foreach (var key in new[]
+                    { "students", "studygroups", "lessons", "teacherreplacements" })
+                {
+                    <div class="metric">
+                        <span>@sections[key]</span>
+                        <strong>@Rows(key).Count</strong>
+                    </div>
+                }
+            </div>
+
+            <div class="panel">
+                <h2>Учёт посещения занятий</h2>
+                <p>
+                    Управление занятиями, посещаемостью,
+                    составом учебных групп и заменами преподавателей.
+                </p>
+                <p>Данные загружаются из локальной базы SQLite.</p>
+            </div>
+        }
+        else
+        {
+            <div class="panel">
+                <h2>@(editingId == null ? "Добавление записи" : "Редактирование записи")</h2>
+
+                <div class="form-grid">
+                    @foreach (var field in fields[section])
+                    {
+                        <label>
+                            <span>@field.Label</span>
+
+                            @if (field.Source != null)
+                            {
+                                <select value="@Value(field.Key)"
+                                        @onchange="e => Set(field.Key, e.Value?.ToString())">
+                                    <option value="">Выберите значение</option>
+
+                                    @foreach (var option in Rows(field.Source))
+                                    {
+                                        <option value="@Read(option, "id")">
+                                            @Name(option)
+                                        </option>
+                                    }
+                                </select>
+                            }
+                            else if (field.Kind == "status")
+                            {
+                                <select value="@Value(field.Key)"
+                                        @onchange="e => Set(field.Key, e.Value?.ToString())">
+                                    <option value="0">Не отмечено</option>
+                                    <option value="1">Присутствовал</option>
+                                    <option value="2">Отсутствовал</option>
+                                    <option value="3">Уважительная причина</option>
+                                </select>
+                            }
+                            else
+                            {
+                                <input type="@field.Kind"
+                                       value="@Value(field.Key)"
+                                       @onchange="e => Set(field.Key, e.Value?.ToString())" />
+                            }
+                        </label>
+                    }
+                </div>
+
+                <div class="actions">
+                    <button @onclick="Save">
+                        @(editingId == null ? "Добавить" : "Сохранить")
+                    </button>
+
+                    @if (section == "teacherreplacements" && editingId == null)
+                    {
+                        <button @onclick="Assign">
+                            Назначить замену
+                        </button>
+                    }
+
+                    <button class="secondary" @onclick="Reset">
+                        Очистить форму
+                    </button>
+                </div>
+
+                @if (section == "groupmemberships" && editingId != null)
+                {
+                    <p class="hint">
+                        Для исключения студента укажите дату окончания
+                        членства и причину, затем нажмите «Сохранить».
+                    </p>
+
+                    <div class="transfer">
+                        <h3>Перевод студента</h3>
+
+                        <select @bind="transferGroup">
+                            <option value="">Новая группа</option>
+                            @foreach (var group in Rows("studygroups"))
+                            {
+                                <option value="@Read(group, "id")">
+                                    @Name(group)
+                                </option>
+                            }
+                        </select>
+
+                        <input type="date" @bind="transferDate" />
+
+                        <button @onclick="Transfer">Перевести</button>
+                    </div>
+                }
+            </div>
+
+            <div class="panel">
+                <h2>Список записей</h2>
+
+                @if (Rows(section).Count == 0)
+                {
+                    <p class="hint">Записей пока нет.</p>
+                }
+                else
+                {
+                    <div class="table-scroll">
+                        <table>
+                            <thead>
+                                <tr>
+                                    @foreach (var field in fields[section])
+                                    {
+                                        <th>@field.Label</th>
+                                    }
+
+                                    @if (section == "lessons")
+                                    {
+                                        <th>Статус</th>
+                                    }
+
+                                    @if (section == "teacherreplacements")
+                                    {
+                                        <th>Состояние</th>
+                                    }
+
+                                    <th>Действия</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                @foreach (var row in Rows(section))
+                                {
+                                    var id = Read(row, "id");
+
+                                    <tr>
+                                        @foreach (var field in fields[section])
+                                        {
+                                            <td>@Display(row, field)</td>
+                                        }
+
+                                        @if (section == "lessons")
+                                        {
+                                            <td>@LessonStatusText(Read(row, "status"))</td>
+                                        }
+
+                                        @if (section == "teacherreplacements")
+                                        {
+                                            <td>
+                                                @(Read(row, "isActive") == "true"
+                                                    ? "Действующая" : "Архивная")
+                                            </td>
+                                        }
+
+                                        <td>
+                                            <div class="row-actions">
+                                                <button class="secondary"
+                                                        @onclick="() => Edit(id)">
+                                                    Изменить
+                                                </button>
+
+                                                <button class="danger"
+                                                        @onclick="() => Delete(id)">
+                                                    Удалить
+                                                </button>
+
+                                                @if (section == "lessons")
+                                                {
+                                                    <button class="secondary"
+                                                            @onclick="() => LoadRoster(id)">
+                                                        Журнал
+                                                    </button>
+
+                                                    @if (Read(row, "status") == "0")
+                                                    {
+                                                        <button @onclick='() => LessonAction(id, "conduct")'>
+                                                            Провести
+                                                        </button>
+
+                                                        <button class="secondary"
+                                                                @onclick='() => LessonAction(id, "cancel")'>
+                                                            Отменить
+                                                        </button>
+                                                    }
+
+                                                    @if (Read(row, "status") == "2")
+                                                    {
+                                                        <button class="secondary"
+                                                                @onclick='() => LessonAction(id, "restore")'>
+                                                            Восстановить
+                                                        </button>
+                                                    }
+                                                }
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        }
+
+        @if (rosterLesson != null)
+        {
+            <div class="panel">
+                <div class="page-header">
+                    <h2>Журнал выбранного занятия</h2>
+                    <button class="secondary" @onclick="CloseRoster">
+                        Закрыть
+                    </button>
+                </div>
+
+                @foreach (var student in roster)
+                {
+                    var studentId = Read(student, "studentId");
+
+                    <div class="roster-row">
+                        <span>@Read(student, "fullName")</span>
+
+                        <select value="@RosterStatus(studentId)"
+                                @onchange='e => Mark(studentId, e.Value?.ToString() ?? "0")'>
+                            <option value="0">Не отмечено</option>
+                            <option value="1">Присутствовал</option>
+                            <option value="2">Отсутствовал</option>
+                            <option value="3">Уважительная причина</option>
+                        </select>
+                    </div>
+                }
+
+                @if (roster.Count == 0)
+                {
+                    <p>На дату занятия в группе нет студентов.</p>
+                }
+            </div>
+        }
+    </main>
+</div>
+
+@code {
+    private record Field(
+        string Key,
+        string Label,
+        string Kind = "text",
+        string? Source = null);
+
+    private readonly Dictionary<string, string> sections = new()
+    {
+        ["lessons"] = "Занятия",
+        ["attendances"] = "Посещаемость",
+        ["students"] = "Студенты",
+        ["groupmemberships"] = "Состав групп",
+        ["teacherreplacements"] = "Замены преподавателей",
+        ["studygroups"] = "Учебные группы",
+        ["teachers"] = "Преподаватели",
+        ["subjects"] = "Дисциплины"
+    };
+
+    private readonly Dictionary<string, Field[]> fields = new()
+    {
+        ["students"] = new Field[]
+        {
+            new("fullName", "ФИО студента"),
+            new("studentNumber", "Номер студенческого")
+        },
+        ["studygroups"] = new Field[]
+        {
+            new("name", "Название группы")
+        },
+        ["teachers"] = new Field[]
+        {
+            new("fullName", "ФИО преподавателя")
+        },
+        ["subjects"] = new Field[]
+        {
+            new("name", "Название дисциплины")
+        },
+        ["lessons"] = new Field[]
+        {
+            new("studyGroupId", "Группа", Source: "studygroups"),
+            new("subjectId", "Дисциплина", Source: "subjects"),
+            new("teacherId", "Преподаватель", Source: "teachers"),
+            new("startTime", "Начало", "datetime-local"),
+            new("endTime", "Окончание", "datetime-local")
+        },
+        ["attendances"] = new Field[]
+        {
+            new("studentId", "Студент", Source: "students"),
+            new("lessonId", "Занятие", Source: "lessons"),
+            new("status", "Посещаемость", "status"),
+            new("comment", "Примечание")
+        },
+        ["groupmemberships"] = new Field[]
+        {
+            new("studentId", "Студент", Source: "students"),
+            new("studyGroupId", "Группа", Source: "studygroups"),
+            new("startDate", "Дата включения", "date"),
+            new("endDate", "Дата исключения", "date"),
+            new("endReason", "Причина исключения")
+        },
+        ["teacherreplacements"] = new Field[]
+        {
+            new("lessonId", "Занятие", Source: "lessons"),
+            new("replacementTeacherId", "Новый преподаватель", Source: "teachers"),
+            new("reason", "Причина замены")
+        }
+    };
+
+    private readonly Dictionary<string, List<JsonObject>> data = new();
+    private readonly Dictionary<string, string> form = new();
+
+    private string section = "home";
+    private string? editingId;
+    private string message = "";
+    private bool failed;
+
+    private string transferGroup = "";
+    private DateTime transferDate = DateTime.Today;
+
+    private string? rosterLesson;
+    private List<JsonObject> roster = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Refresh();
+    }
+
+    private List<JsonObject> Rows(string key)
+    {
+        return data.TryGetValue(key, out var rows)
+            ? rows : new List<JsonObject>();
+    }
+
+    private static string Read(JsonObject row, string key)
+    {
+        return row[key]?.ToString() ?? "";
+    }
+
+    private string Name(JsonObject row)
+    {
+        if (row.ContainsKey("fullName"))
+            return Read(row, "fullName");
+
+        if (row.ContainsKey("name"))
+            return Read(row, "name");
+
+        if (row.ContainsKey("startTime"))
+        {
+            return FindName("subjects", Read(row, "subjectId"))
+                + " / "
+                + FindName("studygroups", Read(row, "studyGroupId"))
+                + " / "
+                + Read(row, "startTime").Replace("T", " ");
+        }
+
+        return Read(row, "id");
+    }
+
+    private string FindName(string source, string id)
+    {
+        var row = Rows(source)
+            .FirstOrDefault(x => Read(x, "id") == id);
+
+        return row == null ? id : Name(row);
+    }
+
+    private string Display(JsonObject row, Field field)
+    {
+        var value = Read(row, field.Key);
+
+        if (field.Source != null)
+            return FindName(field.Source, value);
+
+        if (field.Kind == "status")
+            return AttendanceStatusText(value);
+
+        if (field.Kind == "datetime-local")
+            return value.Replace("T", " ");
+
+        return value;
+    }
+
+    private static string AttendanceStatusText(string status)
+    {
+        return status switch
+        {
+            "1" => "Присутствовал",
+            "2" => "Отсутствовал",
+            "3" => "Уважительная причина",
+            _ => "Не отмечено"
+        };
+    }
+
+    private static string LessonStatusText(string status)
+    {
+        return status switch
+        {
+            "1" => "Проведено",
+            "2" => "Отменено",
+            _ => "Запланировано"
+        };
+    }
+
+    private async Task Refresh()
+    {
+        try
+        {
+            foreach (var key in sections.Keys)
+            {
+                data[key] = await Http.GetFromJsonAsync<List<JsonObject>>(
+                    "api/" + key) ?? new();
+            }
+        }
+        catch (Exception ex)
+        {
+            Show("Ошибка загрузки: " + ex.Message, true);
+        }
+    }
+
+    private void Open(string key)
+    {
+        section = key;
+        CloseRoster();
+        message = "";
+        Reset();
+    }
+
+    private void Reset()
+    {
+        editingId = null;
+        form.Clear();
+        transferGroup = "";
+        transferDate = DateTime.Today;
+
+        if (section == "home")
+            return;
+
+        foreach (var field in fields[section])
+        {
+            form[field.Key] = field.Kind == "status" ? "0" : "";
+        }
+    }
+
+    private string Value(string key)
+    {
+        return form.TryGetValue(key, out var value) ? value : "";
+    }
+
+    private void Set(string key, string? value)
+    {
+        form[key] = value ?? "";
+    }
+
+    private JsonObject BuildPayload()
+    {
+        var payload = new JsonObject();
+
+        foreach (var field in fields[section])
+        {
+            var value = Value(field.Key);
+
+            if (field.Kind == "status")
+            {
+                payload[field.Key] = int.TryParse(value, out var number)
+                    ? number : 0;
+            }
+            else if ((field.Key == "endDate" ||
+                      field.Key == "endReason" ||
+                      field.Key == "comment") &&
+                     string.IsNullOrWhiteSpace(value))
+            {
+                payload[field.Key] = null;
+            }
+            else
+            {
+                payload[field.Key] = value;
+            }
+        }
+
+        return payload;
+    }
+
+    private async Task Edit(string id)
+    {
+        try
+        {
+            var row = await Http.GetFromJsonAsync<JsonObject>(
+                $"api/{section}/{id}");
+
+            if (row == null)
+                return;
+
+            Reset();
+            editingId = id;
+
+            foreach (var field in fields[section])
+            {
+                var value = Read(row, field.Key);
+
+                if (field.Kind == "datetime-local" && value.Length >= 16)
+                    value = value.Substring(0, 16);
+
+                form[field.Key] = value;
+            }
+
+            message = "";
+        }
+        catch (Exception ex)
+        {
+            Show(ex.Message, true);
+        }
+    }
+
+    private async Task Save()
+    {
+        var payload = BuildPayload();
+
+        var success = editingId == null
+            ? await Send(HttpMethod.Post, $"api/{section}", payload)
+            : await Send(HttpMethod.Put, $"api/{section}/{editingId}", payload);
+
+        if (success)
+            Reset();
+    }
+
+    private async Task Delete(string id)
+    {
+        if (await Send(HttpMethod.Delete, $"api/{section}/{id}"))
+            Reset();
+    }
+
+    private async Task Assign()
+    {
+        if (await Send(HttpMethod.Post,
+            "api/teacherreplacements/assign", BuildPayload()))
+            Reset();
+    }
+
+    private async Task Transfer()
+    {
+        if (editingId == null || string.IsNullOrWhiteSpace(transferGroup))
+        {
+            Show("Выберите запись членства и новую группу.", true);
+            return;
+        }
+
+        var payload = new JsonObject
+        {
+            ["studyGroupId"] = transferGroup,
+            ["date"] = transferDate.ToString("yyyy-MM-dd")
+        };
+
+        if (await Send(HttpMethod.Post,
+            $"api/groupmemberships/{editingId}/transfer", payload))
+            Reset();
+    }
+
+    private async Task LessonAction(string id, string action)
+    {
+        await Send(HttpMethod.Post, $"api/lessons/{id}/{action}");
+    }
+
+    private async Task LoadRoster(string lessonId)
+    {
+        try
+        {
+            roster = await Http.GetFromJsonAsync<List<JsonObject>>(
+                $"api/lessons/{lessonId}/roster") ?? new();
+
+            rosterLesson = lessonId;
+        }
+        catch (Exception ex)
+        {
+            Show(ex.Message, true);
+        }
+    }
+
+    private void CloseRoster()
+    {
+        rosterLesson = null;
+        roster.Clear();
+    }
+
+    private JsonObject? FindAttendance(string studentId)
+    {
+        return Rows("attendances").FirstOrDefault(x =>
+            Read(x, "studentId") == studentId &&
+            Read(x, "lessonId") == rosterLesson);
+    }
+
+    private string RosterStatus(string studentId)
+    {
+        var row = FindAttendance(studentId);
+        return row == null ? "0" : Read(row, "status");
+    }
+
+    private async Task Mark(string studentId, string status)
+    {
+        if (rosterLesson == null)
+            return;
+
+        var existing = FindAttendance(studentId);
+
+        var payload = new JsonObject
+        {
+            ["studentId"] = studentId,
+            ["lessonId"] = rosterLesson,
+            ["status"] = int.Parse(status),
+            ["comment"] = existing == null
+                ? null : Read(existing, "comment")
+        };
+
+        if (existing == null)
+        {
+            await Send(HttpMethod.Post, "api/attendances", payload);
+        }
+        else
+        {
+            var id = Read(existing, "id");
+            await Send(HttpMethod.Put, $"api/attendances/{id}", payload);
+        }
+    }
+
+    private async Task<bool> Send(
+        HttpMethod method,
+        string url,
+        JsonObject? payload = null)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(method, url);
+
+            if (payload != null)
+                request.Content = JsonContent.Create(payload);
+
+            using var response = await Http.SendAsync(request);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var body = await response.Content.ReadAsStringAsync();
+                Show($"Ошибка {(int)response.StatusCode}: {body}", true);
+                return false;
+            }
+
+            Show("Операция успешно выполнена.");
+            await Refresh();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Show("Ошибка подключения: " + ex.Message, true);
+            return false;
+        }
+    }
+
+    private void Show(string text, bool error = false)
+    {
+        message = text;
+        failed = error;
+    }
+}
